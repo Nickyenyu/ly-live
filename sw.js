@@ -1,5 +1,5 @@
 /* 亞特理逐字稿工作台：離線快取。網頁本身一律先抓最新版（上傳 GitHub 後馬上生效），沒有網路時才用快取。 */
-const CACHE="ly-wb-v1";
+const CACHE="ly-wb-v2";
 const CORE=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
