@@ -2953,7 +2953,7 @@ window.addEventListener("resize",headH);headH();
 /* ---------- 讀取立法院 IVOD 的 AI 逐字稿（不需收音，手機可用） ---------- */
 const IV_TITLES=["副主任委員","主任委員","政務次長","常務次長","副秘書長","秘書長","副院長","院長","副部長","部長","次長","副署長","署長","副局長","局長","司長","處長","主委","董事長","總經理","執行長","主計長","檢察總長","總裁","委員","主席","召委","主任"];
 function ivName(n){                                  // 「鄭委員正鈐」→「鄭正鈐委員」、「卓院長榮泰」→「卓榮泰院長」
-  n=String(n||"").replace(/\s+/g,"");
+  n=String(n||"").replace(/\s+/g,"").replace(/[A-Za-z][A-Za-z'’\-]*/g,"");   // 去掉原住民委員名字後的族語拼音
   for(const t of IV_TITLES){const k=n.indexOf(t);if(k>=1&&k<=2&&n.length>k+t.length)return n.slice(0,k)+n.slice(k+t.length)+t}
   return n;
 }
