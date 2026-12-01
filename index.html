@@ -2962,7 +2962,9 @@ function ivtNote(t,cls){const n=$("ivtNote");n.textContent=t;n.className="hint"+
 function ivtSegs(tr,clipStart){                      // 逐句文字配上重疊最多的發言者，同一人連續的話併成一段
   const W=arr(tr&&tr.whisperx),P=arr(tr&&tr.pyannote),out=[];
   W.forEach(w=>{
-    let best="",ov=0;P.forEach(p=>{const o=Math.min(w.end,p.end)-Math.max(w.start,p.start);if(o>ov){ov=o;best=p.speaker_name}});
+    let best="",ov=0,near=1e9;P.forEach(p=>{const o=Math.min(w.end,p.end)-Math.max(w.start,p.start);if(o>ov){ov=o;best=p.speaker_name}});
+    if(!best){P.forEach(p=>{const g=Math.max(p.start-w.end,w.start-p.end);if(g<near){near=g;best=p.speaker_name}});if(near>4)best=""}   // 沒有重疊：取 4 秒內最近的發言者
+    if(!best&&out.length){out[out.length-1].text+="，"+String(w.text||"").trim().replace(/\s*,\s*/g,"，").replace(/\s+/g,"，");return}
     const sp=best?ivName(best):"",text=String(w.text||"").trim().replace(/\s*,\s*/g,"，").replace(/\s*\?\s*/g,"？").replace(/\s+/g,"，");if(!text)return;
     const last=out[out.length-1];
     if(last&&last.sp===sp&&last.text.length<240){last.text+="，"+text}
@@ -2980,20 +2982,21 @@ async function ivtPolish(lines,who){                 // 用 Gemini 加標點、�
   try{const t=await gemini([{text:prompt}],{json:true,low:true});const a=JSON.parse(t);if(Array.isArray(a)&&a.length===lines.length)a.forEach((x,i)=>{if(String(x||"").trim())lines[i].text=String(x).trim()})}catch(e){}
   return lines;
 }
+async function lyGetRetry(path){try{return await lyGet(path)}catch(e){await new Promise(r=>setTimeout(r,2500));return lyGet(path)}}
 async function ivtImport(manual){
   if(ivtBusy)return;
   if(!meetCtx||!meetCtx.id){if(manual)ivtNote("請先在下方「立法院會議」選擇會議，或在上方貼上 IVOD 直播網址按「載入」。","bad");return}
   if(running){if(manual)ivtNote("即時轉錄進行中，請先按「停止」再讀取 IVOD 逐字稿，避免兩份逐字稿混在一起。","bad");return}
-  ivtBusy=true;$("ivtBtn").disabled=true;if(manual)ivtNote("讀取中…");
+  ivtBusy=true;meetCtx.ivTried=true;$("ivtBtn").disabled=true;if(manual)ivtNote("讀取中…");
   const id=meetCtx.id,done=meetCtx.ivDone=arr(meetCtx.ivDone);let added=0,waiting="",last="";
   try{
-    const j=await lyGet("/meet/"+encodeURIComponent(id)+"/ivods?"+new URLSearchParams({"影片種類":"Clip",limit:200}));
+    const j=await lyGetRetry("/meet/"+encodeURIComponent(id)+"/ivods?"+new URLSearchParams({"影片種類":"Clip",limit:200}));
     const clips=arr(j.ivods).filter(v=>v["委員名稱"]&&v["開始時間"]&&(!meetCtx.date||String(v["日期"]||meetCtx.date)===meetCtx.date))
       .sort((a,b)=>Date.parse(a["開始時間"])-Date.parse(b["開始時間"]));
     for(const v of clips){
       const vid=String(v["IVOD_ID"]);if(done.indexOf(vid)>=0)continue;
       if(!meetCtx||meetCtx.id!==id)break;
-      const who=cleanName(v["委員名稱"]),d=await lyGet("/ivod/"+encodeURIComponent(vid)),tr=(d.data||{}).transcript;
+      const who=cleanName(v["委員名稱"]),d=await lyGetRetry("/ivod/"+encodeURIComponent(vid)),tr=(d.data||{}).transcript;
       if(!tr||!arr(tr.whisperx).length){waiting=who;break}           // 依發言順序匯入：這一位還沒好就先停，之後再檢查
       const t0=Date.parse(v["開始時間"]);let lines=ivtSegs(tr,t0);
       if(!lines.length){done.push(vid);continue}
@@ -3011,12 +3014,12 @@ async function ivtImport(manual){
     ivtNote((added?"已匯入 "+added+" 位委員，最新："+last+"。":total?"沒有新的委員逐字稿。":"這場會議還沒有可讀取的 IVOD 逐字稿。")+
       (waiting?"「"+waiting+"委員」的逐字稿還在產生中。":"")+($("ivtAuto").checked?"每 3 分鐘自動再檢查。":""),added?"ok":"");
     if(added&&MOBILE)setMTab("tx");
-  }catch(e){ivtNote("讀取失敗："+e.message,"bad")}
+  }catch(e){ivtNote((added?"已匯入 "+added+" 位委員。":"")+"這次讀取中斷（"+e.message+"）。"+($("ivtAuto").checked?"3 分鐘後會自動接著讀取，也可以再按一次「讀取逐字稿」。":"請再按一次「讀取逐字稿」接著讀取。"),"bad")}
   finally{ivtBusy=false;$("ivtBtn").disabled=false;ivtSchedule()}
 }
 function ivtSchedule(){
   if(ivtTimer){clearTimeout(ivtTimer);ivtTimer=null}
-  if($("ivtAuto").checked&&meetCtx&&arr(meetCtx.ivDone).length)ivtTimer=setTimeout(()=>{if(document.visibilityState==="visible"&&ui.mode==="live")ivtImport(false);else ivtSchedule()},180000);
+  if($("ivtAuto").checked&&meetCtx&&meetCtx.ivTried)ivtTimer=setTimeout(()=>{if(document.visibilityState==="visible"&&ui.mode==="live")ivtImport(false);else ivtSchedule()},180000);
 }
 $("ivtBtn").addEventListener("click",()=>ivtImport(true));
 $("ivtAuto").addEventListener("change",ivtSchedule);
