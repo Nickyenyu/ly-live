@@ -1094,7 +1094,7 @@ function authUI(){
   const on=!!sess,u=on&&sess.user||{},lb=$("loginBtn");
   document.body.classList.toggle("noauth",!on);
   if(lb){lb.textContent=on?(u.name||String(u.email||"").split("@")[0]||"已登入"):"登入";lb.title=on?"已登入："+(u.email||""):"用公司 Google 帳號登入";lb.classList.toggle("primary",!on)}
-  const who=$("acctWho");if(who)who.textContent=on?"已登入："+(u.name?u.name+"（"+u.email+"）":u.email||"")+(u.lineLinked===false?"。尚未綁定小豹喵，送出後不會收到 LINE 推播。":""):"尚未登入。請按下方按鈕，用 @"+DOMAIN+" 公司帳號登入。";
+  const who=$("acctWho");if(who)who.textContent=on?"已登入："+(u.name?u.name+"（"+u.email+"）":u.email||""):"尚未登入。請按下方按鈕，用 @"+DOMAIN+" 公司帳號登入。";
   const out=$("logoutBtn");if(out)out.hidden=!on;const tb=$("acctTest");if(tb)tb.hidden=!on;
   const g=$("gsiBtn");if(g)g.hidden=on;
   showUsage();
