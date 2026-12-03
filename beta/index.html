@@ -92,7 +92,7 @@ body.noauth .gated{opacity:.45;cursor:not-allowed}
 .steps .card h3{margin:0 0 8px;font-size:calc(14.5px*var(--fz));color:var(--navy)}
 body[data-mode="live"] .card:not([data-m~="live"]),body[data-mode="meet"] .card:not([data-m~="meet"]),body[data-mode="file"] .card:not([data-m~="file"]),
 body[data-mode="live"] .em:not([data-m~="live"]),body[data-mode="meet"] .em:not([data-m~="meet"]),body[data-mode="file"] .em:not([data-m~="file"]){display:none}
-#sumMd{display:none}
+
 header a.hbtn{text-decoration:none}
 label.opt{display:flex;gap:10px;align-items:flex-start;font-weight:400;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin:8px 0 0;cursor:pointer}
 label.opt span{display:flex;flex-direction:column}
@@ -624,8 +624,7 @@ body.mobile[data-mode="live"] .card.ivt{order:-1}
         <span class="sp"></span>
         <button id="sumBtn" type="button">立即更新</button>
         <button id="copySum" type="button">複製</button>
-        <button id="sumMd" type="button" title="下載目前這個分頁的內容">下載 .md</button>
-        <button id="sumDoc" type="button" title="下載目前這個分頁的內容">下載 Word</button>
+        <button id="sumMd" type="button" title="下載目前這個分頁的內容（摘要或會議記錄）">下載 md</button>
       </div>
       <div class="body">
         <div id="claudeBox">
@@ -2349,7 +2348,7 @@ function setView(v){
   $("tabSum").classList.toggle("on",su);$("tabMin").classList.toggle("on",m);$("tabSlide").classList.toggle("on",sl);
   $("sumMeta").hidden=!su;$("summary").hidden=!su;$("minMeta").hidden=!m;$("minutes").hidden=!m;$("slidePane").hidden=!sl;
   $("claudeFmt").hidden=!m;                          // 只有會議記錄分頁需要選格式
-  ["sumBtn","copySum","sumMd","sumDoc","claudeCopy","claudeOpen"].forEach(id=>$(id).hidden=sl);$("deckGem").hidden=!sl;
+  ["sumBtn","copySum","sumMd","claudeCopy","claudeOpen"].forEach(id=>$(id).hidden=sl);$("deckGem").hidden=!sl;
   const n=$("claudeNote");n.className="hint";n.textContent=km(CLAUDE_NOTE[v]);
   $("sumBtn").textContent=m?(minutes?"重新產生":"產生會議記錄"):"立即更新";
 }
@@ -3456,7 +3455,6 @@ $("copySum").addEventListener("click",async e=>{
 });
 $("saveBtn").addEventListener("click",e=>downloadTx(e.currentTarget));
 $("sumMd").addEventListener("click",e=>download(view==="min"?"min":"sum","md",e.currentTarget));
-$("sumDoc").addEventListener("click",e=>download(view==="min"?"min":"sum","docx",e.currentTarget));
 $("clearBtn").addEventListener("click",e=>{
   const btn=e.currentTarget;
   if(Date.now()-clearArmed>4000){clearArmed=Date.now();btn.textContent="再按一次確認";setTimeout(()=>{btn.textContent="清空"},4000);return}
