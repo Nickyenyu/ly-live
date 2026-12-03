@@ -67,7 +67,7 @@ header #counts{color:#bfd3dc}
 .ss-resume div span{color:var(--muted);font-size:calc(13.5px*var(--fz))}
 .ss-resume .primary{flex:0 0 auto}
 button.link{border:0;background:none;color:var(--muted)}
-#setPanel{position:fixed;inset:0;z-index:30;background:rgba(10,20,30,.45);overflow:auto;padding:30px 16px}
+#setPanel,#sendPanel{position:fixed;inset:0;z-index:30;background:rgba(10,20,30,.45);overflow:auto;padding:30px 16px}
 .sp-in{max-width:1000px;margin:0 auto;background:var(--bg);border-radius:14px;padding:22px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .sp-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
 .sp-head h2{margin:0;font-size:calc(22px*var(--fz));color:var(--navy)}
@@ -75,6 +75,14 @@ button.link{border:0;background:none;color:var(--muted)}
 .sp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .sp-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0}
 .sp-card.wide{grid-column:1/-1}
+#sendPanel .sp-in{max-width:640px}
+#sendPanel label{display:block;margin:12px 0 4px;font-weight:500}
+#sendPanel input[type=text],#sendPanel input[type=search],#sendPanel select,#sendPanel textarea{width:100%;box-sizing:border-box}
+#sendCase{min-height:9.5em}
+.send-inc{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
+.send-inc label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:400}
+#acctWho{font-weight:500}
+#gsiBtn{min-height:44px;margin:6px 0}
 .sp-card h3{margin:0 0 8px;font-size:calc(16px*var(--fz));color:var(--navy)}
 /* 左欄步驟卡 */
 .steps .card{border:1px solid var(--line);border-radius:10px;padding:12px 13px;margin-bottom:12px;background:var(--surface)}
@@ -252,7 +260,7 @@ body.mobile[data-mode="live"] .card.ivt{order:-1}
   .ss-cards{grid-template-columns:1fr}
   .ss-card{min-height:0;padding:18px}
   #startScreen{top:var(--hh,100px)}
-  #setPanel{padding:0}
+  #setPanel,#sendPanel{padding:0}
   .sp-in{border-radius:0;min-height:100%;padding:14px}
   .sp-grid{grid-template-columns:1fr}
   #spPop{left:8px!important;right:8px;width:auto}
@@ -282,6 +290,7 @@ body.mobile[data-mode="live"] .card.ivt{order:-1}
   <span class="pill" id="status"><i></i><span id="statusText">待命</span></span>
   <span class="pill cut" id="confPill" hidden>機密模式</span>
   <small id="counts">逐字稿 0 字</small>
+  <button type="button" id="loginBtn" class="hbtn" hidden>登入</button>
   <button type="button" id="setBtn" class="hbtn">設定</button>
   <a class="hbtn" href="guide.html" target="_blank" rel="noopener">說明</a>
 </header>
@@ -331,12 +340,46 @@ body.mobile[data-mode="live"] .card.ivt{order:-1}
   </div>
 </div>
 
+<!-- 送出到案件 -->
+<div id="sendPanel" hidden role="dialog" aria-modal="true" aria-labelledby="sendTitle">
+  <div class="sp-in">
+    <div class="sp-head"><h2 id="sendTitle">送出到案件</h2><span class="sp" style="flex:1"></span><button type="button" id="sendClose">取消</button></div>
+    <section class="sp-card">
+      <label for="sendFind">案號</label>
+      <input type="search" id="sendFind" placeholder="輸入案號、客戶或案件名稱篩選" autocomplete="off">
+      <select id="sendCase" size="6" aria-label="案件清單"></select>
+      <p class="hint" id="sendCaseNote">讀取案件清單中…</p>
+      <label for="sendTitleIn">會議名稱</label>
+      <input type="text" id="sendTitleIn" maxlength="120">
+      <label for="sendDate">日期</label>
+      <input type="date" id="sendDate">
+      <label>一起送出</label>
+      <div class="send-inc">
+        <label><input type="checkbox" checked disabled>逐字稿</label>
+        <label><input type="checkbox" id="sendSum" checked>重點摘要</label>
+        <label><input type="checkbox" id="sendMin" checked>會議記錄</label>
+      </div>
+      <label for="sendMemo">備註（選填）</label>
+      <textarea id="sendMemo" rows="2" maxlength="500" placeholder="例如：請著重衛福部的承諾事項"></textarea>
+      <div class="row" style="margin-top:14px"><button type="button" class="primary big" id="sendGo">送出</button></div>
+      <p class="hint" id="sendNote">送出後，系統會把逐字稿存進這個案件的資料夾並產生紀要，完成後傳到你的 LINE 讓你確認。</p>
+    </section>
+  </div>
+</div>
+
 <!-- 設定 -->
 <div id="setPanel" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <div class="sp-in">
     <div class="sp-head"><h2 id="setTitle">設定</h2><span class="hint" style="margin:0;flex:1">大部分只要設定一次，只存在這台電腦的瀏覽器裡。</span><button type="button" id="setClose" class="primary">完成</button></div>
     <div class="sp-grid">
-      <section class="sp-card wide">
+      <section class="sp-card wide" id="acctCard" hidden>
+        <h3>公司帳號</h3>
+        <p class="hint" id="acctWho">尚未登入。</p>
+        <div id="gsiBtn"></div>
+        <div class="row"><button id="acctTest" type="button">測試連線</button><button id="logoutBtn" type="button" hidden>登出</button></div>
+        <p class="hint" id="acctNote">用公司 Google 帳號登入後，轉錄、摘要、翻譯、會議記錄與簡報都由公司付費的 Gemini 處理，不需要自己申請金鑰。</p>
+      </section>
+      <section class="sp-card wide" id="keyCard">
         <h3>Gemini 金鑰</h3>
         <label for="key">金鑰（只存在這台電腦）</label>
         <div class="row">
@@ -548,6 +591,7 @@ body.mobile[data-mode="live"] .card.ivt{order:-1}
       <button id="copyTx" type="button">複製</button>
       <button id="saveBtn" type="button">下載 .md</button>
       <button id="saveDoc" type="button">下載 Word</button>
+      <button id="sendBtn" type="button" class="primary" hidden title="把逐字稿送到公司系統的案件資料夾，產生紀要後會傳到你的 LINE 確認">送出到案件</button>
       <button id="clearBtn" type="button">清空</button>
     </div>
     <div class="body" id="txBody">
@@ -978,6 +1022,89 @@ k;t.brate=r;t.mode=ka.STEREO;t.quality=3;t.bWriteVbrTag=!1;t.disable_reservoir=!
 const $=id=>document.getElementById(id);
 const LANGS=[["zh-TW","繁體中文"],["en","English"],["ja","日本語"],["ko","한국어"],["es","Español"],["fr","Français"],["de","Deutsch"],["vi","Tiếng Việt"],["th","ไทย"],["id","Bahasa Indonesia"]];
 const KEY="ly-workbench-pages-v1";
+
+/* ---------- 公司伺服器 ----------
+   api 與 clientId 都填好才會啟用公司模式：改用公司 Google 帳號登入，Gemini 請求改送公司伺服器轉送，並出現「送出到案件」。
+   兩者留空時維持原本的個人金鑰模式。路徑若與後端規格不同，只要改 paths。 */
+const COMPANY={
+  api:"",                 // 例："https://xxx.example.com"（不要結尾斜線）
+  clientId:"",            // Google OAuth 網頁用戶端 ID（xxx.apps.googleusercontent.com）
+  domain:"a-sociate.tw",  // 公司信箱網域，只用來提示登入帳號；真正的檢查在伺服器
+  paths:{gemini:"/gemini/v1beta/models/",cases:"/cases",meetings:"/meetings"}
+};
+const CO=!!(COMPANY.api&&COMPANY.clientId);
+const AUTH_KEY="ly-workbench-auth";
+let auth=(()=>{try{return JSON.parse(localStorage.getItem(AUTH_KEY))||{}}catch(e){return {}}})();
+let gsiReady=null,credWait=[];
+function jwtBody(t){try{const b=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(decodeURIComponent(escape(atob(b+"===".slice((b.length+3)%4)))))}catch(e){return null}}
+function tokenOk(){return !!(auth.token&&auth.exp&&auth.exp*1000>Date.now()+60000)}
+function saveAuth(){try{auth.email?localStorage.setItem(AUTH_KEY,JSON.stringify(auth)):localStorage.removeItem(AUTH_KEY)}catch(e){}}
+function onCred(r){
+  const b=r&&r.credential&&jwtBody(r.credential);if(!b)return;
+  if(COMPANY.domain&&!String(b.email||"").toLowerCase().endsWith("@"+COMPANY.domain)){
+    authMsg("「"+b.email+"」不是公司信箱，請改用 @"+COMPANY.domain+" 帳號登入。",true);return}
+  auth={token:r.credential,exp:b.exp,email:b.email,name:b.name||""};saveAuth();
+  const w=credWait;credWait=[];w.forEach(f=>f(true));
+  authUI();if(typeof refreshAuthDeps==="function")refreshAuthDeps();
+}
+function loadGsi(){
+  if(gsiReady)return gsiReady;
+  gsiReady=new Promise((ok,bad)=>{
+    if(window.google&&google.accounts&&google.accounts.id)return ok();
+    const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;
+    sc.onload=()=>ok();sc.onerror=()=>{gsiReady=null;bad(new Error("無法載入 Google 登入，請檢查網路"))};document.head.append(sc);
+  }).then(()=>{google.accounts.id.initialize({client_id:COMPANY.clientId,callback:onCred,auto_select:true,hd:COMPANY.domain||undefined,login_hint:auth.email||undefined,use_fedcm_for_prompt:true,itp_support:true,cancel_on_tap_outside:false})});
+  return gsiReady;
+}
+/* 取得有效的登入憑證：還沒過期就直接用；快過期時請 Google 靜默換發，最多等 12 秒 */
+async function freshToken(){
+  if(tokenOk())return auth.token;
+  if(!auth.email){const e=new Error("尚未用公司帳號登入");e.code="no_key";throw e}
+  try{await loadGsi()}catch(e){e.code="network";throw e}
+  const got=await new Promise(res=>{credWait.push(res);try{google.accounts.id.prompt()}catch(e){}setTimeout(()=>res(false),12000)});
+  if(got&&tokenOk())return auth.token;
+  const e=new Error("登入已逾時，請按右上角「登入」重新登入");e.code="no_key";throw e;
+}
+async function coFetch(path,opt){
+  opt=opt||{};
+  for(let k=0;k<2;k++){
+    const t=await freshToken();
+    let r;try{r=await fetch(COMPANY.api+path,Object.assign({},opt,{headers:Object.assign({"Content-Type":"application/json"},opt.headers||{},{Authorization:"Bearer "+t})}))}
+    catch(e){const err=new Error("連不上公司伺服器，請檢查網路");err.code="network";throw err}
+    if(r.status===401&&k===0){auth.token="";auth.exp=0;saveAuth();continue}
+    return r;
+  }
+}
+function coErr(r,j){
+  const m=j&&(j.error&&(j.error.message||j.error)||j.message)||"";
+  if(r.status===401){auth.token="";saveAuth();return "登入已逾時，請按右上角「登入」重新登入"}
+  if(r.status===403)return "這個帳號沒有使用權限"+(m?"（"+m+"）":"")+"，請洽系統管理者";
+  if(r.status===413)return "內容太大，伺服器無法接收";
+  if(r.status>=500&&r.status!==503)return "公司伺服器發生錯誤"+(m?"："+m:"")+"，請稍後再試";
+  return m||("HTTP "+r.status);
+}
+function authMsg(t,bad){const n=document.getElementById("acctNote");if(n){n.textContent=t;n.className="hint"+(bad?" bad":"")}}
+function authUI(){
+  if(!CO)return;
+  const lb=$("loginBtn"),who=$("acctWho"),out=$("logoutBtn");
+  if(lb){lb.hidden=false;lb.textContent=auth.email?auth.email.split("@")[0]:"登入";lb.title=auth.email?"已登入："+auth.email:"用公司 Google 帳號登入";lb.classList.toggle("primary",!auth.email)}
+  if(who)who.textContent=auth.email?"已登入："+(auth.name?auth.name+"（"+auth.email+"）":auth.email):"尚未登入。請按下方按鈕，用 @"+COMPANY.domain+" 公司帳號登入。";
+  if(out)out.hidden=!auth.email;
+  const sb=$("sendBtn");if(sb)sb.hidden=false;
+}
+/* 公司模式下，把畫面上「填入 Gemini 金鑰」的提示改成「登入公司帳號」 */
+function km(t){
+  if(!CO||typeof t!=="string")return t;
+  return t.replace(/請先按右上角「設定」填入 Gemini 金鑰(並測試)?/g,"請先按右上角「登入」，用公司帳號登入")
+    .replace(/請按右上角「設定」填入金鑰並按「測試」/g,"請按右上角「登入」，用公司帳號登入")
+    .replace(/請先填入公司付費專案的金鑰/g,"請先登入公司帳號")
+    .replace(/聲音只會送到你的 Gemini 金鑰/g,"聲音只會送到公司付費的 Gemini")
+    .replace(/(先)?填入 Gemini 金鑰/g,"登入公司帳號")
+    .replace(/需要 Gemini 金鑰/g,"需要登入公司帳號")
+    .replace(/Gemini 金鑰/g,"公司帳號")
+    .replace(/沒有金鑰時/g,"無法登入時")
+    .replace(/（建議，需金鑰）/g,"（建議）").replace(/（不需金鑰，無標點）/g,"（無標點）");
+}
 const SRC_LANG={"en-US":"English","ja-JP":"日本語","ko-KR":"한국어"};
 const PUNC=/[\s，。？！、；：,.?!「」『』（）()…—\-]/;
 function chunkSec(){return Number($("chunk").value)||45}
@@ -1036,26 +1163,30 @@ function today(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+
 function totalChars(){return segs.reduce((n,s)=>n+s.text.length,0)}
 function pickedLangs(){return LANGS.map(l=>l[0]).filter(c=>{const el=$("lg-"+c);return el&&el.checked})}
 function langName(c){const f=LANGS.find(l=>l[0]===c);return f?f[1]:c}
-function banner(text){const b=$("banner");if(text){b.textContent=text;b.classList.add("show")}else b.classList.remove("show")}
+function banner(text){const b=$("banner");if(text){b.textContent=km(text);b.classList.add("show")}else b.classList.remove("show")}
 function note(el,text){const old=el.textContent;el.textContent=text;setTimeout(()=>{el.textContent=old},1500)}
 async function copy(text,btn){try{await navigator.clipboard.writeText(text);note(btn,"已複製")}catch(e){note(btn,"複製失敗")}}
-function apiKey(){return $("key").value.trim()}
+function apiKey(){return CO?(auth.email?"company":""):$("key").value.trim()}
 function quotaDay(){try{return new Date().toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"})}catch(e){return today()}}   // Google 以太平洋時間午夜重置每日額度
 function bumpUsage(){const d=quotaDay();if(usage.day!==d)usage={day:d,n:0};usage.n++;showUsage()}
-function showUsage(){const n=usage.day===quotaDay()?usage.n:0;$("quota").textContent="本期已用 "+n+" 次請求（免費額度約每日 500 次，台灣時間下午 3 到 4 點重置）。"+(Date.now()<busyUntil?"主模型忙碌中，暫時改用備用模型。":"");$("quota").className="hint"+(n>420?" bad":"")}
+function showUsage(){if(CO){$("quota").textContent="使用公司付費的 Gemini，不受個人免費額度限制。";$("quota").className="hint";return}const n=usage.day===quotaDay()?usage.n:0;$("quota").textContent="本期已用 "+n+" 次請求（免費額度約每日 500 次，台灣時間下午 3 到 4 點重置）。"+(Date.now()<busyUntil?"主模型忙碌中，暫時改用備用模型。":"");$("quota").className="hint"+(n>420?" bad":"")}
 
 /* ---------- Gemini ---------- */
 async function geminiCall(model,key,parts,opts){
   const body={contents:[{role:"user",parts}],generationConfig:Object.assign({temperature:0.2},opts&&opts.json?{responseMimeType:"application/json"}:{})};
   bumpUsage();
   let r;
+  if(CO)r=await coFetch(COMPANY.paths.gemini+encodeURIComponent(model)+":generateContent",{method:"POST",body:JSON.stringify(body)});
+  else{
   try{r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body)})}
   catch(e){const err=new Error("連不上 Gemini，請檢查網路");err.code="network";throw err}
+  }
   let j=null;try{j=await r.json()}catch(e){}
+  if(CO&&!r.ok&&[401,403,413].includes(r.status)){const err=new Error(coErr(r,j));err.code=r.status===401?"no_key":"http";throw err}
   if(!r.ok){
     const msg=j&&j.error&&j.error.message||("HTTP "+r.status);
     const busy=r.status===503||r.status===500||r.status===529||/overloaded|high demand|unavailable/i.test(msg);
-    const err=new Error(busy?"Gemini 伺服器忙碌（使用人數過多）":r.status===429?"Gemini 免費額度暫時用完（每分鐘或每日上限）":r.status===404?"找不到模型「"+model+"」，請到 AI Studio 確認模型名稱後修改左側欄位":r.status===400||r.status===403?"金鑰無效或沒有權限："+msg:msg);
+    const err=new Error(busy?"Gemini 伺服器忙碌（使用人數過多）":r.status===429?"Gemini 免費額度暫時用完（每分鐘或每日上限）":r.status===404?"找不到模型「"+model+"」，請到 AI Studio 確認模型名稱後修改左側欄位":(r.status===400||r.status===403)&&!CO?"金鑰無效或沒有權限："+msg:msg);
     err.code=busy?"busy":r.status===429?"rate":r.status===404?"model":"http";throw err;
   }
   const c=j&&j.candidates&&j.candidates[0];
@@ -1064,7 +1195,7 @@ async function geminiCall(model,key,parts,opts){
 /* 主模型忙碌時：等 2.5 秒重試一次，仍失敗就改用備用模型，並在接下來 3 分鐘先走備用模型。
    摘要與翻譯（low）不重試，把請求留給逐字。 */
 async function gemini(parts,opts){
-  const key=apiKey();if(!key){const e=new Error("尚未填入 Gemini 金鑰");e.code="no_key";throw e}
+  const key=apiKey();if(!key){const e=new Error(CO?"尚未用公司帳號登入":"尚未填入 Gemini 金鑰");e.code="no_key";throw e}
   const clean=v=>v.trim().replace(/^models\//,"");
   const main=clean($("model").value)||"gemini-3.5-flash-lite";let alt=clean($("model2").value);if(alt===main)alt="";
   if(opts&&opts.model)return geminiCall(opts.model,key,parts,opts);
@@ -1494,7 +1625,7 @@ async function fixSpeakers(n,manual){
   const sc=sections[n];if(!sc)return;
   const end=n<sections.length-1?sections[n+1].start:segs.length,objs=segs.slice(sc.start,end).filter(x=>x.text&&x.text.trim());
   const note=t=>{const d=$("secdiv-"+n);const el=d&&d.querySelector(".fixst");if(el)el.textContent=t;if(manual&&!d)$("sumMeta").textContent=t};
-  if(!apiKey()){if(manual)note("需要 Gemini 金鑰");return}
+  if(!apiKey()){if(manual)note(km("需要 Gemini 金鑰"));return}
   if(objs.length<2||fixBusy.has(sc))return;
   fixBusy.add(sc);note("校正發言者中…");
   const who=(String(sc.title||"").match(/^([一-龥]{2,4})委員/)||[])[1]||"";
@@ -2078,7 +2209,7 @@ function pendingText(limit){
 function pendingChars(){let n=0;for(let i=sumIdx;i<segs.length;i++)n+=segs[i].text.length-(i===sumIdx?sumOff:0);return Math.max(0,n)}
 async function runSummary(manual){
   if(sumBusy)return;
-  if(!apiKey()){if(manual)$("sumMeta").textContent="請先按右上角「設定」填入 Gemini 金鑰。";return}
+  if(!apiKey()){if(manual)$("sumMeta").textContent=km("請先按右上角「設定」填入 Gemini 金鑰。");return}
   const pend=pendingText(12000);
   if(!pend.text.trim()){if(manual)$("sumMeta").textContent="沒有新的逐字稿可以摘要。";return}
   sumBusy=true;$("sumBtn").disabled=true;$("sumMeta").textContent="摘要更新中…";
@@ -2142,7 +2273,7 @@ async function runFile(){
   const f=$("file").files[0];
   if(!f){fileNote("請先選擇一個錄音或影片檔。","bad");return}
   if(running){fileNote("直播轉錄進行中，請先停止再處理檔案。","bad");return}
-  if(!apiKey()){fileNote("處理檔案需要 Gemini 金鑰，請先按右上角「設定」填入並測試。","bad");return}
+  if(!apiKey()){fileNote(CO?"處理檔案需要先登入公司帳號，請按右上角「登入」。":"處理檔案需要 Gemini 金鑰，請先按右上角「設定」填入並測試。","bad");return}
   if(segs.length){fileNote("目前已有逐字稿。請先下載保存，按「清空」後再處理新檔案。","bad");return}
   fileBusy=true;fileCancel=false;banner("");$("fileBtn").disabled=true;$("fileStop").hidden=false;$("startBtn").disabled=true;
   try{
@@ -2207,7 +2338,7 @@ function setView(v){
   $("sumMeta").hidden=!su;$("summary").hidden=!su;$("minMeta").hidden=!m;$("minutes").hidden=!m;$("slidePane").hidden=!sl;
   $("claudeFmt").hidden=!m;                          // 只有會議記錄分頁需要選格式
   ["sumBtn","copySum","sumMd","sumDoc","claudeCopy","claudeOpen"].forEach(id=>$(id).hidden=sl);$("deckGem").hidden=!sl;
-  const n=$("claudeNote");n.className="hint";n.textContent=CLAUDE_NOTE[v];
+  const n=$("claudeNote");n.className="hint";n.textContent=km(CLAUDE_NOTE[v]);
   $("sumBtn").textContent=m?(minutes?"重新產生":"產生會議記錄"):"立即更新";
 }
 /* ---------- 立法院 API（ly.govapi.tw，CORS 開放，不需金鑰） ---------- */
@@ -2687,7 +2818,7 @@ async function copyForClaude(btn){
 
 async function runMinutes(){
   if(minBusy)return;
-  if(!apiKey()){$("minMeta").textContent="請先按右上角「設定」填入 Gemini 金鑰。";return}
+  if(!apiKey()){$("minMeta").textContent=km("請先按右上角「設定」填入 Gemini 金鑰。");return}
   if(!segs.length){$("minMeta").textContent="還沒有逐字稿。";return}
   let tx=fullTranscript(),cut=false;
   if(tx.length>150000){tx=tx.slice(0,150000);cut=true}
@@ -2738,14 +2869,15 @@ function exportBlocks(scope){
     if(!any)B.push({t:"p",x:"（尚未產生）"});
     return {name:"摘要-"+stamp(),blocks:B,empty:!any};
   }
-  B.push({t:"h1",x:"逐字稿與會議記錄 "+today()});if(src)B.push({t:"p",x:src});
-  if(minutes){B.push({t:"h2",x:"會議記錄"});B.push({t:"pre",x:minutes})}
+  const tx=scope==="tx";
+  B.push({t:"h1",x:(tx?"逐字稿 ":"逐字稿與會議記錄 ")+today()});if(src)B.push({t:"p",x:src});
+  if(minutes&&!tx){B.push({t:"h2",x:"會議記錄"});B.push({t:"pre",x:minutes})}
   sections.forEach((sc,n)=>{
     const end=n<sections.length-1?sections[n+1].start:segs.length,sm=sumOf(n);
     if(end<=sc.start&&!sm)return;
     if(multi)B.push({t:"h2",x:secName(n)});
-    B.push({t:"h3",x:"重點摘要"});B.push({t:"pre",x:sm||"（尚未產生）"});
-    B.push({t:"h3",x:"逐字稿"});
+    if(!tx){B.push({t:"h3",x:"重點摘要"});B.push({t:"pre",x:sm||"（尚未產生）"});
+    B.push({t:"h3",x:"逐字稿"})}
     for(let i=sc.start;i<end;i++){const x=segs[i];B.push({t:"p",b:tstr(x),x:label(x)});Object.keys(x.tr||{}).forEach(c=>B.push({t:"q",x:langName(c)+"："+x.tr[c]}))}
   });
   return {name:"逐字稿-"+stamp(),blocks:B,empty:!segs.length&&!minutes};
@@ -2946,9 +3078,100 @@ $("ssContinue").addEventListener("click",()=>showStart(false));
 $("ssClear").addEventListener("click",()=>{if(!window.confirm("要清空目前的逐字稿、摘要與會議記錄，重新開始嗎？"))return;showStart(false);const c=$("clearBtn");c.click();if(c.textContent!=="清空")c.click();showStart(true)});
 ["srcMic","srcMeet"].forEach(id=>$(id).addEventListener("change",e=>{if((running||fileBusy))return;const sm=$("srcMode");sm.value=e.target.value;sm.dispatchEvent(new Event("change"))}));
 $("setBtn").addEventListener("click",()=>{$("setPanel").hidden=false;$("setClose").focus()});
+
+/* ---------- 公司帳號登入與送出到案件 ---------- */
+function refreshAuthDeps(){showUsage()}
+if(CO){
+  $("acctCard").hidden=false;$("keyCard").hidden=true;
+  ["fileNote","sumMeta","confNote","claudeNote"].forEach(id=>{const el=$(id);if(el)el.textContent=km(el.textContent)});
+  [...$("engine").options].forEach(o=>{o.textContent=km(o.textContent)});
+  authUI();showUsage();
+  const showBtn=()=>loadGsi().then(()=>{google.accounts.id.renderButton($("gsiBtn"),{theme:"outline",size:"large",text:auth.email?"continue_with":"signin_with",locale:"zh-TW",width:280})}).catch(e=>authMsg(e.message,true));
+  $("loginBtn").addEventListener("click",()=>{$("setPanel").hidden=false;showBtn();$("setClose").focus()});
+  $("setBtn").addEventListener("click",showBtn);
+  $("logoutBtn").addEventListener("click",()=>{
+    try{window.google&&google.accounts.id.disableAutoSelect()}catch(e){}
+    auth={};saveAuth();authUI();showBtn();authMsg("已登出。這台電腦的逐字稿仍保留，按「清空」才會刪除。");
+  });
+  $("acctTest").addEventListener("click",async()=>{
+    authMsg("測試中…");
+    try{const t=await gemini([{text:"請只回覆兩個字：就緒"}]);authMsg("連線正常，模型回覆："+(t||"（空白）"))}
+    catch(e){authMsg("測試失敗："+e.message,true)}
+  });
+  if(!auth.email)setTimeout(()=>{if(!auth.email)banner("請先按右上角「登入」，用公司 Google 帳號（@"+COMPANY.domain+"）登入，才能轉錄與產生摘要。")},800);
+  else loadGsi().catch(()=>{});
+}
+
+let caseList=null,sendRef=null;
+function caseOf(o){return {id:String(o.id??o.case_id??o.code??o.no??""),name:String(o.name??o.title??o.case_name??""),client:String(o.client??o.client_name??o.customer??"")}}
+function renderCases(){
+  const sel=$("sendCase"),q=$("sendFind").value.trim().toLowerCase(),keep=sel.value;sel.textContent="";
+  const list=(caseList||[]).filter(c=>!q||(c.id+" "+c.name+" "+c.client).toLowerCase().includes(q));
+  list.forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.id+"｜"+(c.client?c.client+"｜":"")+c.name;sel.append(o)});
+  if(keep&&list.some(c=>c.id===keep))sel.value=keep;else if(list.length===1)sel.value=list[0].id;
+  $("sendCaseNote").textContent=caseList?(list.length?"共 "+list.length+" 件"+(q?"符合":"")+"，點選一件。":"找不到符合的案件。"):"";
+}
+async function loadCases(force){
+  if(caseList&&!force){renderCases();return}
+  const nt=$("sendCaseNote");nt.className="hint";nt.textContent="讀取案件清單中…";
+  try{
+    const r=await coFetch(COMPANY.paths.cases,{method:"GET"});let j=null;try{j=await r.json()}catch(e){}
+    if(!r.ok)throw new Error(coErr(r,j));
+    const arr=Array.isArray(j)?j:(j&&(j.cases||j.items||j.data))||[];
+    caseList=arr.map(caseOf).filter(c=>c.id);renderCases();
+    try{const last=localStorage.getItem("ly-workbench-lastcase");if(last&&caseList.some(c=>c.id===last)&&!$("sendCase").value)$("sendCase").value=last}catch(e){}
+  }catch(e){nt.className="hint bad";nt.textContent="無法取得案件清單："+e.message}
+}
+function sendTitleGuess(){
+  const t=meetCtx&&lyMode()&&(meetCtx.name||meetCtx.title)||"";if(t)return t;
+  const named=sections.map(x=>x.title).filter(Boolean);if(named.length)return named[0]+(named.length>1?"等 "+named.length+" 段":"");
+  const f=$("file").files[0];return f?f.name.replace(/\.[^.]+$/,""):"";
+}
+function openSend(){
+  if(!segs.some(x=>x.text.trim())){note($("sendBtn"),"尚無逐字稿");return}
+  if(!auth.email){$("loginBtn").click();return}
+  $("sendTitleIn").value=sendTitleGuess();$("sendDate").value=today();
+  const hasSum=!!(summary||sections.some(x=>x.summary)),hasMin=!!minutes;
+  $("sendSum").checked=hasSum;$("sendSum").disabled=!hasSum;$("sendMin").checked=hasMin;$("sendMin").disabled=!hasMin;
+  $("sendNote").className="hint";$("sendNote").textContent="送出後，系統會把逐字稿存進這個案件的資料夾並產生紀要，完成後傳到你的 LINE 讓你確認。";
+  $("sendGo").disabled=false;$("sendPanel").hidden=false;$("sendFind").focus();loadCases(false);
+}
+async function doSend(){
+  const nt=$("sendNote"),go=$("sendGo"),cid=$("sendCase").value;
+  if(!cid){nt.className="hint bad";nt.textContent="請先點選一個案件。";return}
+  const title=$("sendTitleIn").value.trim();if(!title){nt.className="hint bad";nt.textContent="請填寫會議名稱。";$("sendTitleIn").focus();return}
+  const f=exportBlocks("tx");
+  const body={
+    case_id:cid,title,date:$("sendDate").value||today(),
+    mode:ui.mode==="meet"?"meeting":ui.mode==="file"?"file":"legislature",
+    source:sourceLine().replace(/^來源(檔案)?：/,""),
+    transcript_md:toMd(f.blocks),
+    summary_md:$("sendSum").checked?toMd(exportBlocks("sum").blocks):"",
+    minutes_md:$("sendMin").checked?toMd(exportBlocks("min").blocks):"",
+    speakers:[...new Set(segs.map(x=>x.sp).filter(Boolean))],
+    memo:$("sendMemo").value.trim(),
+    client_ref:(sendRef&&sendRef.case===cid&&sendRef.n===segs.length?sendRef.ref:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2)))
+  };
+  go.disabled=true;nt.className="hint";nt.textContent="送出中…";
+  try{
+    const r=await coFetch(COMPANY.paths.meetings,{method:"POST",body:JSON.stringify(body)});let j=null;try{j=await r.json()}catch(e){}
+    if(r.status===409){nt.className="hint ok";nt.textContent="這份逐字稿先前已送出到這個案件，不會重複建立。"+(j&&j.message?"（"+j.message+"）":"");return}
+    if(r.status===404){nt.className="hint bad";nt.textContent="找不到這個案件，可能已結案或案號有變。請重新整理清單後再選。";caseList=null;loadCases(true);go.disabled=false;return}
+    if(!r.ok)throw new Error(coErr(r,j));
+    sendRef={case:cid,ref:body.client_ref,n:segs.length};
+    try{localStorage.setItem("ly-workbench-lastcase",cid)}catch(e){}
+    nt.className="hint ok";nt.textContent=(j&&j.message)||"已送出。紀要完成後會傳到你的 LINE，請在 LINE 確認。";
+  }catch(e){nt.className="hint bad";nt.textContent="送出失敗："+e.message+"。逐字稿仍在這台電腦，可以稍後再送。";go.disabled=false}
+}
+$("sendBtn").addEventListener("click",openSend);
+$("sendClose").addEventListener("click",()=>{$("sendPanel").hidden=true;$("sendBtn").focus()});
+$("sendPanel").addEventListener("click",e=>{if(e.target.id==="sendPanel")$("sendPanel").hidden=true});
+$("sendFind").addEventListener("input",renderCases);
+$("sendCase").addEventListener("dblclick",()=>$("sendTitleIn").focus());
+$("sendGo").addEventListener("click",doSend);
 $("setClose").addEventListener("click",()=>{$("setPanel").hidden=true;$("setBtn").focus()});
 $("setPanel").addEventListener("click",e=>{if(e.target.id==="setPanel")$("setPanel").hidden=true});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("setPanel").hidden)$("setPanel").hidden=true});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("setPanel").hidden)$("setPanel").hidden=true;if(!$("sendPanel").hidden)$("sendPanel").hidden=true}});
 window.addEventListener("resize",headH);headH();
 /* ---------- 讀取立法院 IVOD 的 AI 逐字稿（不需收音，手機可用） ---------- */
 const IV_TITLES=["副主任委員","主任委員","政務次長","常務次長","副秘書長","秘書長","副院長","院長","副部長","部長","次長","副署長","署長","副局長","局長","司長","處長","主委","董事長","總經理","執行長","主計長","檢察總長","總裁","委員","主席","召委","主任"];
@@ -3054,7 +3277,7 @@ if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostnam
 
 setMode(ui.mode||(/^(mic|meet)$/.test($("srcMode").value)?"meet":"live"));
 showStart(!segs.length);
-if(!apiKey())$("keyNote").textContent="還沒有金鑰：到 aistudio.google.com/apikey 免費申請，貼到這裡按「測試」。金鑰只存在這台電腦的瀏覽器裡。";
+if(!apiKey()&&!CO)$("keyNote").textContent="還沒有金鑰：到 aistudio.google.com/apikey 免費申請，貼到這裡按「測試」。金鑰只存在這台電腦的瀏覽器裡。";
 
 $("ivodLoad").addEventListener("click",()=>lyLoadIvods(false));
 $("ivodApply").addEventListener("click",applyIvods);
@@ -3087,7 +3310,7 @@ $("deckBuild").addEventListener("click",async e=>{
 $("deckGem").addEventListener("click",async e=>{
   const n=$("claudeNote"),btn=e.currentTarget;n.className="hint";
   if(!segs.length){n.textContent="尚無逐字稿。";return}
-  if(!apiKey()){n.className="hint bad";n.textContent="請先按右上角「設定」填入 Gemini 金鑰；沒有金鑰時，可展開下方「進階：改用 Claude 整理內容」。";return}
+  if(!apiKey()){n.className="hint bad";n.textContent=km("請先按右上角「設定」填入 Gemini 金鑰；沒有金鑰時，可展開下方「進階：改用 Claude 整理內容」。");return}
   btn.disabled=true;n.className="hint";n.textContent="簡報產生中，逐字稿較長時需要一到兩分鐘…";
   try{const t=await gemini([{text:claudePrompt("slides",$("claudeScope").value,true)}],{json:true});await makeDeck(parseDeck(t),n)}
   catch(err){n.className="hint bad";n.textContent="產生失敗："+err.message}finally{btn.disabled=false}
@@ -3174,7 +3397,7 @@ setInterval(()=>{
   const every=Number($("every").value);
   if(apiKey()&&every>0&&!sumBusy&&now>=sumNext&&pendingChars()>=150&&(now-lastSumAt)>=every*1000)runSummary(false);
   const te=$("trEmpty"),pl=pickedLangs().length;   // 翻譯區沒有內容時，說明原因
-  te.textContent=!pl?"在「設定」勾選翻譯語言後，逐字稿會分批翻譯並顯示在這裡。":!apiKey()?"翻譯需要 Gemini 金鑰。請按右上角「設定」填入金鑰並按「測試」，翻譯與摘要才會開始。":"已勾選 "+pl+" 種語言。逐字稿累積後會分批翻譯，約每分鐘更新一次。";
+  te.textContent=km(!pl?"在「設定」勾選翻譯語言後，逐字稿會分批翻譯並顯示在這裡。":!apiKey()?"翻譯需要 Gemini 金鑰。請按右上角「設定」填入金鑰並按「測試」，翻譯與摘要才會開始。":"已勾選 "+pl+" 種語言。逐字稿累積後會分批翻譯，約每分鐘更新一次。");
   if(now>=trNext)runTranslate();
 },1000);
 })();

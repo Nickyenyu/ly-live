@@ -77,8 +77,9 @@ ol.steps{margin:6px 0 0;padding-left:20px;font-size:14px}
 <details class="settings" id="settings">
   <summary>設定（Gemini 金鑰、詞庫、剪片空間）</summary>
   <div class="grid2">
-    <label for="key">Gemini 金鑰</label>
+    <label for="key" id="keyLab">Gemini 金鑰</label>
     <input type="password" id="key" placeholder="只在「AI 校字」時使用；會沿用逐字稿工具已存的金鑰">
+    <span class="hint" id="coWho" hidden></span>
     <label for="glossary">專有名詞詞庫</label>
     <textarea id="glossary" rows="3" placeholder="一行或用頓號分隔，例如：美德眠、史蒂諾斯、腸泌素、食藥署"></textarea>
     <span class="hint">AI 校字時會優先採用這些寫法。</span>
@@ -160,6 +161,29 @@ let lastPick = -1;     // Shift 連選用
 let stopAt = null;     // 預覽停止時間
 let queue = [];        // 依序預覽
 let hls = null;
+
+/* ---------- 公司伺服器（與 index.html 的 COMPANY 設定保持一致） ---------- */
+const COMPANY = { api: "", clientId: "", domain: "a-sociate.tw", paths: { gemini: "/gemini/v1beta/models/" } };
+const CO = !!(COMPANY.api && COMPANY.clientId);
+const AUTH_KEY = "ly-workbench-auth";
+function coAuth() { try { return JSON.parse(localStorage.getItem(AUTH_KEY)) || {}; } catch (e) { return {}; } }
+function jwtBody(t) { try { const b = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); return JSON.parse(decodeURIComponent(escape(atob(b + "===".slice((b.length + 3) % 4))))); } catch (e) { return null; } }
+let gsi = null;
+async function coToken() {
+  let a = coAuth();
+  if (a.token && a.exp * 1000 > Date.now() + 60000) return a.token;
+  if (!a.email) throw new Error("請先到逐字稿工作台，用公司帳號登入");
+  if (!gsi) gsi = new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.onload = ok; sc.onerror = () => { gsi = null; bad(new Error("無法載入 Google 登入")); }; document.head.append(sc); });
+  await gsi;
+  const t = await new Promise(res => {
+    google.accounts.id.initialize({ client_id: COMPANY.clientId, auto_select: true, hd: COMPANY.domain, login_hint: a.email, use_fedcm_for_prompt: true,
+      callback: r => { const b = r && r.credential && jwtBody(r.credential); if (!b) return res(""); a = { token: r.credential, exp: b.exp, email: b.email, name: b.name || "" }; try { localStorage.setItem(AUTH_KEY, JSON.stringify(a)); } catch (e) {} res(a.token); } });
+    google.accounts.id.prompt(); setTimeout(() => res(""), 12000);
+  });
+  if (!t) throw new Error("登入已逾時，請回逐字稿工作台重新登入");
+  return t;
+}
+if (CO) { $("key").hidden = true; $("keyLab").textContent = "AI 校字"; const w = $("coWho"); w.hidden = false; const a = coAuth(); w.textContent = a.email ? "使用公司帳號（" + a.email + "）與公司付費的 Gemini。" : "請先到逐字稿工作台，用公司帳號登入。"; }
 
 /* ---------- 設定 ---------- */
 function loadPrefs() {
@@ -381,7 +405,8 @@ $("video").addEventListener("timeupdate", () => {
 /* ---------- AI 校字 ---------- */
 $("aiFix").addEventListener("click", aiFix);
 async function aiFix() {
-  const key = $("key").value.trim();
+  const key = CO ? "company" : $("key").value.trim();
+  if (CO && !coAuth().email) { status("aiStatus", "請先到逐字稿工作台，用公司帳號登入。", "err"); return; }
   if (!key) { $("settings").open = true; status("aiStatus", "請先在「設定」填入 Gemini 金鑰。", "err"); return; }
   const idx = [...S.pick].sort((a, b) => a - b);
   if (!idx.length) { status("aiStatus", "請先勾選要校字的句子。", "err"); return; }
@@ -406,11 +431,11 @@ ${listing}`;
       for (let k = 0; k < 3 && !out; k++) {
         status("aiStatus", `AI 校字中（${model}，第 ${k + 1} 次）……`);
         try {
-          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-            method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          const r = await fetch(CO ? COMPANY.api + COMPANY.paths.gemini + model + ":generateContent" : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: "POST", headers: CO ? { "Content-Type": "application/json", Authorization: "Bearer " + await coToken() } : { "Content-Type": "application/json", "x-goog-api-key": key },
             body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }],
               generationConfig: { responseMimeType: "application/json", responseSchema: schema } }) });
-          if (!r.ok) { lastErr = "HTTP " + r.status; if ([429, 500, 503].includes(r.status)) { await new Promise(z => setTimeout(z, 4000 * (k + 1))); continue; } break; }
+          if (!r.ok) { lastErr = CO && r.status === 401 ? "登入已逾時，請回逐字稿工作台重新登入" : CO && r.status === 403 ? "這個帳號沒有使用權限" : "HTTP " + r.status; if (CO && (r.status === 401 || r.status === 403)) break; if ([429, 500, 503].includes(r.status)) { await new Promise(z => setTimeout(z, 4000 * (k + 1))); continue; } break; }
           const j = await r.json();
           const txt = (j.candidates[0].content.parts || []).filter(p => !p.thought).map(p => p.text || "").join("");
           out = JSON.parse(txt);
