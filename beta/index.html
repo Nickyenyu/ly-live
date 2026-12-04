@@ -515,7 +515,7 @@ body.mobile[data-mode="live"] .card.ivt{order:-1}
         </div>
         <p class="hint" id="startHint">按下後 Chrome 會詢問是否分享分頁，請確認<strong>「同時分享分頁音訊」有打勾</strong>再按分享。</p>
         <p class="hint" id="chromeStat" hidden></p>
-        <div class="chips" style="margin-top:8px"><label title="用 Chrome 內建語音辨識，講話時先出現草稿文字；正式稿仍由 Gemini 產生"><input type="checkbox" id="liveText" checked>即時文字</label><label><input type="checkbox" id="keepRec">同時錄音，停止後存成錄音檔</label></div>
+        <div class="chips" style="margin-top:8px"><label title="用 Chrome 內建語音辨識，講話時先出現草稿文字；正式稿仍由 Gemini 產生"><input type="checkbox" id="liveText" checked>即時字幕</label><label><input type="checkbox" id="keepRec">同時錄音，停止後存成錄音檔</label></div>
         <p class="hint bad" id="recStat" hidden></p>
         <div id="recOut" hidden>
           <p class="hint" style="margin-bottom:4px"><b>本次的錄音檔</b>（已自動存到「下載」資料夾；關閉分頁前都可以再下載）</p>
@@ -2048,7 +2048,7 @@ function killRec(){
   if(rec){const r=rec;rec=null;try{r.onend=null;r.onerror=null;r.onresult=null;r.onstart=null;r.abort()}catch(e){}}
   if(recTrack){try{recTrack.stop()}catch(e){}recTrack=null}
 }
-function keepInterim(){   // 重啟前把還沒定稿的即時文字留下來，避免整句消失
+function keepInterim(){   // 重啟前把還沒定稿的即時字幕留下來，避免整句消失
   const t=liveInterim.trim();liveInterim="";if(!t)return;
   if(engineInUse==="hybrid")liveFinals.push({t:Date.now(),text:t});else addText(t,Date.now());
 }
