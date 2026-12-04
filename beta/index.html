@@ -3112,7 +3112,7 @@ function showLoginBtn(){
   if(sess)return;
   loadGsi().then(()=>{google.accounts.id.renderButton($("gsiBtn"),{theme:"outline",size:"large",text:"signin_with",locale:"zh-TW",width:280})}).catch(e=>authMsg(e.message,true));
 }
-function liveTextDefault(){   // 立法院直播與公開影片預設開啟；現場會議、線上會議、上傳檔預設關閉
+function liveTextDefault(){   // 立法院直播預設開啟；現場會議、線上會議、上傳檔預設關閉
   const v=$("srcMode").value;$("liveText").checked=ui.mode==="live"&&!/^(mic|meet)$/.test(v);persist();
 }
 ["fileNote","sumMeta","claudeNote"].forEach(id=>{const el=$(id);if(el)el.textContent=km(el.textContent)});
