@@ -2284,7 +2284,7 @@ async function runFile(){
     const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
     let ab;
     try{ab=await new OAC(1,16000,16000).decodeAudioData(await f.arrayBuffer())}
-    catch(e){throw new Error("無法讀取這個檔案（可能太大或格式不支援）。請先轉成 m4a 或 mp3 再試。")}
+    catch(e){throw new Error(IOS?"iPhone 無法讀取這個檔案：可能太長（建議 1 小時以內）或格式不支援（建議 m4a、mp3）。較長的錄音請改用電腦處理。":"無法讀取這個檔案（可能太大或格式不支援）。請先轉成 m4a 或 mp3 再試。")}
     const sr=ab.sampleRate,ch=ab.numberOfChannels,total=ab.length,SEG=60*sr,d0=ab.getChannelData(0),endStr=hms(total/sr);
     let fails=0,a=0,b=0;
     for(;b<total;a=b){
@@ -3072,7 +3072,7 @@ function showStart(on){
 }
 function headH(){document.documentElement.style.setProperty("--hh",document.querySelector("header").offsetHeight+"px")}
 document.querySelectorAll("header .modes button").forEach(b=>b.addEventListener("click",()=>{if((running||fileBusy)&&b.dataset.mode!==ui.mode){$("startHint").textContent="轉錄進行中，請先按「停止」再切換情境。";return}setMode(b.dataset.mode,true);showStart(false)}));
-document.querySelectorAll(".ss-card").forEach(b=>b.addEventListener("click",()=>{setMode(b.dataset.mode,true);showStart(false);if(b.dataset.mode==="file")setTimeout(()=>$("file").click(),50)}));
+document.querySelectorAll(".ss-card").forEach(b=>b.addEventListener("click",()=>{setMode(b.dataset.mode,true);showStart(false);if(b.dataset.mode==="file")$("file").click()}));
 $("homeBtn").addEventListener("click",()=>{if((running||fileBusy))return;showStart($("startScreen").hidden)});
 $("ssContinue").addEventListener("click",()=>showStart(false));
 $("ssClear").addEventListener("click",()=>{if(!window.confirm("要清空目前的逐字稿、摘要與會議記錄，重新開始嗎？"))return;showStart(false);const c=$("clearBtn");c.click();if(c.textContent!=="清空")c.click();showStart(true)});
@@ -3261,6 +3261,9 @@ if(!CAN_TAB){
   if($("srcMode").value==="meet"&&!running){$("srcMode").value="mic";$("srcMode").dispatchEvent(new Event("change"))}
 }
 $("fileBtn").addEventListener("click",()=>{if(MOBILE)setTimeout(()=>{if(fileBusy)setMTab("tx")},300)});
+/* iPhone／iPad：「檔案」App 裡的 m4a 等錄音檔，在 accept="audio/*" 時可能呈灰色無法點選，所以不限制類型 */
+const IOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+if(IOS){$("file").removeAttribute("accept");const h=document.createElement("p");h.className="hint";h.textContent="iPhone：「語音備忘錄」的錄音要先在語音備忘錄裡按「分享」→「儲存到檔案」，再到這裡點「選擇檔案」→「瀏覽」選取。iPhone 記憶體有限，建議一次處理 1 小時以內的錄音；更長的錄音請用電腦處理。";$("fileNote").after(h)}
 const STANDALONE=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
 function showInstall(){
   if(STANDALONE)return;
