@@ -3354,12 +3354,17 @@ function ivtAppend(lines){
   lines.forEach(x=>{const l=segs[segs.length-1];if(l)l.closed=true;segs.push({t:x.t,sp:x.sp,text:x.text,closed:true,fixed:true,tr:{}});
     if(x.sp&&knownSpeakers.indexOf(x.sp)<0){knownSpeakers.push(x.sp);if(knownSpeakers.length>30)knownSpeakers.shift()}});
 }
-function ivtBySpeaker(lines,vid,label){              // 整場會議：換一位委員發言（20 字以上）就開新分段，官員回應與插話留在同一段
-  let curLeg="",title=label+"（開場）",buf=[];
-  const flush=()=>{if(!buf.length)return;doSplit(title);const sc=sections[sections.length-1];sc.t=buf[0].t;sc.fixed=true;sc.ivod=vid;ivtAppend(buf);buf=[]};
+function ivtBySpeaker(lines,vid,label){              // 整場會議：協商常是你來我往，每段至少 3 分鐘，換一位委員開始發言（20 字以上）時才切；段名用這段講最多的委員
+  let curLeg="",buf=[];
+  const isLeg=sp=>/委員$/.test(sp)&&!/主任委員$/.test(sp);
+  const flush=()=>{if(!buf.length)return;
+    const len={};buf.forEach(x=>{if(isLeg(x.sp))len[x.sp]=(len[x.sp]||0)+x.text.length});
+    const top=Object.keys(len).sort((a,b)=>len[b]-len[a]),main=top.filter(n=>len[n]>=len[top[0]]*0.3).slice(0,3);
+    const title=main.length?main.join("、")+(top.length>main.length?"等":"")+"發言":label+"（開場）";
+    doSplit(title);const sc=sections[sections.length-1];sc.t=buf[0].t;sc.fixed=true;sc.ivod=vid;ivtAppend(buf);buf=[]};
   lines.forEach(x=>{
-    const leg=/委員$/.test(x.sp)&&!/主任委員$/.test(x.sp)?x.sp:"";
-    if(leg&&leg!==curLeg&&x.text.length>=20){flush();title=leg+"發言";curLeg=leg}
+    const leg=isLeg(x.sp)?x.sp:"";
+    if(leg&&leg!==curLeg&&x.text.length>=20){if(buf.length&&x.t-buf[0].t>=180000)flush();curLeg=leg}
     buf.push(x);
   });
   flush();
