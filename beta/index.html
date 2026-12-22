@@ -314,7 +314,7 @@ body.mobile[data-mode="live"] .card.ivt{order:-1}
         <b>聽立法院直播</b>
         <span>貼上 IVOD 或 YouTube 直播網址，自動帶入今天的會議、委員名單與發言順序，依委員分段。</span>
         <small>會後可產生：質詢摘要、質詢追蹤、質詢快報簡報</small>
-        <small class="mob-only">手機可讀取立法院 IVOD 逐字稿（委員質詢結束後約半小時）；即時轉錄請用電腦。</small>
+        <small class="mob-only">手機可讀取立法院 IVOD 逐字稿（質詢、預算審查、公聽會、黨團協商）；即時轉錄請用電腦。</small>
         <em>開始 →</em>
       </button>
       <button type="button" class="ss-card" data-mode="meet">
@@ -526,9 +526,9 @@ body.mobile[data-mode="live"] .card.ivt{order:-1}
 
       <div class="card ivt" data-m="live">
         <h3>讀取立法院 IVOD 逐字稿</h3>
-        <p class="hint" style="margin-top:0">不需要收音，手機也能用。每位委員質詢結束後約半小時，立法院會提供這段的 AI 逐字稿與發言者，工作台會依委員自動分段。需要先選好立法院會議。</p>
+        <p class="hint" style="margin-top:0">不需要收音，手機也能用。委員質詢、預算審查、公聽會、黨團協商都可以讀取：有委員發言片段的會議，每位委員講完後約半小時就有逐字稿，依委員自動分段；黨團協商這類只有整場影片的會議，要等整場結束後才有，工作台會依發言的委員自動分段。需要先選好立法院會議。</p>
         <div class="row" style="margin-top:8px"><button class="primary big" id="ivtBtn" type="button">讀取逐字稿</button></div>
-        <div class="chips" style="margin-top:8px"><label><input type="checkbox" id="ivtAuto" checked>每 3 分鐘自動檢查下一位委員</label><label><input type="checkbox" id="ivtPolish" checked>用 Gemini 加標點、修正錯字</label></div>
+        <div class="chips" style="margin-top:8px"><label><input type="checkbox" id="ivtAuto" checked>每 3 分鐘自動檢查新的逐字稿</label><label><input type="checkbox" id="ivtPolish" checked>用 Gemini 加標點、修正錯字</label></div>
         <p class="hint" id="ivtNote"></p>
       </div>
 
@@ -2404,6 +2404,14 @@ async function lyLoadMeets(){
   try{
     const j=await lyGet("/meets?"+new URLSearchParams({"日期":d,limit:50}));
     lyMeets=arr(j.meets);
+    try{                                             // 會議清單沒列到、但當天有 IVOD 影片的會議（例如部分黨團協商）也列進來
+      const iv=await lyGet("/ivods?"+new URLSearchParams({"日期":d,limit:300})),seen={};
+      lyMeets.forEach(m=>{seen[m["會議代碼"]]=1});
+      arr(iv.ivods).forEach(v=>{const md=v["會議資料"]||{},code=md["會議代碼"];if(!code||seen[code])return;seen[code]=1;
+        const nm=String(v["會議名稱"]||md["標題"]||code),why=(nm.match(/事由[：:]\s*([\s\S]*?)）?$/)||[])[1]||"";
+        lyMeets.push({"會議代碼":code,"會議標題":(md["標題"]||nm.replace(/（[\s\S]*$/,""))+(why?"："+why.slice(0,40)+(why.length>40?"…":""):""),"屆":md["屆"],"委員會代號":md["委員會代碼"]||[],
+          "會議資料":[{"日期":d,"會議名稱":nm.replace(/（[\s\S]*$/,""),"會議事由":why,"開始時間":String(v["會議時間"]||v["開始時間"]||"").slice(11,16)}],_ivOnly:true})});
+    }catch(e){}
     const sel=$("lySel");sel.textContent="";
     if(!lyMeets.length){sel.hidden=true;info.textContent=d+" 沒有查到會議。會議資料通常在開會前一兩天公布，也請確認日期。";return}
     const o0=document.createElement("option");o0.value="";o0.textContent="請選擇會議（"+lyMeets.length+" 場）";sel.append(o0);
@@ -3311,7 +3319,7 @@ function ivtSegs(tr,clipStart){                      // 逐句文字配上重疊
 }
 async function ivtPolish(lines,who){                 // 用 Gemini 加標點、修同音錯字；行數不符就保留原文
   const gl=$("glossary").value.trim();
-  const prompt=["以下是立法院「"+who+"」質詢的 AI 語音辨識逐字稿，每行一段，已標好發言者。請為每一行加上正確的全形標點，並修正明顯的同音錯字（人名、機關、法案依上下文與參考資訊判斷）。",
+  const prompt=["以下是立法院「"+who+"」的 AI 語音辨識逐字稿，每行一段，已標好發言者。請為每一行加上正確的全形標點，並修正明顯的同音錯字（人名、機關、法案依上下文與參考資訊判斷）。",
 "不得增刪內容、不得改寫語意、不得合併或拆分行，輸出行數必須與輸入相同。只輸出 JSON 字串陣列，依序對應每一行修正後的文字（不含發言者）。",
 ...meetLines(),offOn()?officialsLine():"",gl?"專有名詞表："+gl:"",
 "","逐字稿：",...lines.map((x,i)=>(i+1)+". 【"+(x.sp||"發言者")+"】"+x.text)].filter(Boolean).join("\n");
@@ -3319,38 +3327,87 @@ async function ivtPolish(lines,who){                 // 用 Gemini 加標點、�
   return lines;
 }
 async function lyGetRetry(path){try{return await lyGet(path)}catch(e){await new Promise(r=>setTimeout(r,2500));return lyGet(path)}}
+async function meetIvods(id,date){                  // 這場會議當天的 IVOD；會議 API 沒有時改用當日 IVOD 清單
+  let L=[];
+  try{L=arr((await lyGetRetry("/meet/"+encodeURIComponent(id)+"/ivods?"+new URLSearchParams({limit:300}))).ivods)}catch(e){}
+  if(!L.length&&date)L=arr((await lyGetRetry("/ivods?"+new URLSearchParams({"日期":date,limit:300}))).ivods).filter(v=>(v["會議資料"]||{})["會議代碼"]===id);
+  return L.filter(v=>v["開始時間"]&&(!date||String(v["日期"]||date)===date));
+}
+function ivtKind(){                                  // 分段名稱：質詢或發言
+  const t=String((meetCtx&&(meetCtx.id+" "+meetCtx.title+" "+meetCtx.name+" "+meetCtx.content))||"");
+  return /協商|公聽會|預算|決算|審查|聽證/.test(t)&&!/質詢/.test(t)?"發言":"質詢";
+}
+function whoTitle(who){const n=cleanName(who),leg=lyLegis.names.length?lyLegis.names.indexOf(n)>=0:n.length<=4;return (leg?n+"委員":n)+ivtKind()}
+async function ivtLines(vid,t0,who){                 // 讀一段 IVOD 的 AI 逐字稿；沒有就回傳 null
+  const d=await lyGetRetry("/ivod/"+encodeURIComponent(vid)),tr=(d.data||{}).transcript;
+  if(!tr||!arr(tr.whisperx).length)return null;
+  let lines=ivtSegs(tr,t0);
+  if(lines.length&&$("ivtPolish").checked&&apiKey()){
+    for(let k=0;k<lines.length;k+=60){              // 長的整場會議分批加標點
+      ivtNote("「"+who+"」Gemini 加標點中…（"+Math.min(k+60,lines.length)+"／"+lines.length+" 段）");
+      const part=await ivtPolish(lines.slice(k,k+60),who);part.forEach((x,i)=>{lines[k+i]=x});
+    }
+  }
+  return lines;
+}
+function ivtAppend(lines){
+  lines.forEach(x=>{const l=segs[segs.length-1];if(l)l.closed=true;segs.push({t:x.t,sp:x.sp,text:x.text,closed:true,fixed:true,tr:{}});
+    if(x.sp&&knownSpeakers.indexOf(x.sp)<0){knownSpeakers.push(x.sp);if(knownSpeakers.length>30)knownSpeakers.shift()}});
+}
+function ivtBySpeaker(lines,vid,label){              // 整場會議：換一位委員發言（20 字以上）就開新分段，官員回應與插話留在同一段
+  let curLeg="",title=label+"（開場）",buf=[];
+  const flush=()=>{if(!buf.length)return;doSplit(title);const sc=sections[sections.length-1];sc.t=buf[0].t;sc.fixed=true;sc.ivod=vid;ivtAppend(buf);buf=[]};
+  lines.forEach(x=>{
+    const leg=/委員$/.test(x.sp)&&!/主任委員$/.test(x.sp)?x.sp:"";
+    if(leg&&leg!==curLeg&&x.text.length>=20){flush();title=leg+"發言";curLeg=leg}
+    buf.push(x);
+  });
+  flush();
+}
 async function ivtImport(manual){
   if(ivtBusy)return;
   if(!meetCtx||!meetCtx.id){if(manual)ivtNote("請先在下方「立法院會議」選擇會議，或在上方貼上 IVOD 直播網址按「載入」。","bad");return}
   if(running){if(manual)ivtNote("即時轉錄進行中，請先按「停止」再讀取 IVOD 逐字稿，避免兩份逐字稿混在一起。","bad");return}
   ivtBusy=true;meetCtx.ivTried=true;$("ivtBtn").disabled=true;if(manual)ivtNote("讀取中…");
-  const id=meetCtx.id,done=meetCtx.ivDone=arr(meetCtx.ivDone);let added=0,waiting="",last="";
+  const id=meetCtx.id,done=meetCtx.ivDone=arr(meetCtx.ivDone);let added=0,waiting="",last="",full=false;
   try{
-    const j=await lyGetRetry("/meet/"+encodeURIComponent(id)+"/ivods?"+new URLSearchParams({"影片種類":"Clip",limit:200}));
-    const clips=arr(j.ivods).filter(v=>v["委員名稱"]&&v["開始時間"]&&(!meetCtx.date||String(v["日期"]||meetCtx.date)===meetCtx.date))
-      .sort((a,b)=>Date.parse(a["開始時間"])-Date.parse(b["開始時間"]));
-    for(const v of clips){
-      const vid=String(v["IVOD_ID"]);if(done.indexOf(vid)>=0)continue;
-      if(!meetCtx||meetCtx.id!==id)break;
-      const who=cleanName(v["委員名稱"]),d=await lyGetRetry("/ivod/"+encodeURIComponent(vid)),tr=(d.data||{}).transcript;
-      if(!tr||!arr(tr.whisperx).length){waiting=who;break}           // 依發言順序匯入：這一位還沒好就先停，之後再檢查
-      const t0=Date.parse(v["開始時間"]);let lines=ivtSegs(tr,t0);
-      if(!lines.length){done.push(vid);continue}
-      ivtNote("匯入「"+who+"委員」的逐字稿（"+lines.length+" 段）"+($("ivtPolish").checked&&apiKey()?"，Gemini 加標點中…":"…"));
-      if($("ivtPolish").checked&&apiKey())lines=await ivtPolish(lines,who+"委員");
-      if(running)break;
-      doSplit(who+"委員質詢");
-      const sc=sections[sections.length-1];sc.t=t0;sc.fixed=true;sc.ivod=vid;
-      lines.forEach(x=>{const l=segs[segs.length-1];if(l)l.closed=true;segs.push({t:x.t,sp:x.sp,text:x.text,closed:true,fixed:true,tr:{}});
-        if(x.sp&&knownSpeakers.indexOf(x.sp)<0){knownSpeakers.push(x.sp);if(knownSpeakers.length>30)knownSpeakers.shift()}});
-      done.push(vid);added++;last=who+"委員（"+clock(Date.parse(v["結束時間"]||v["開始時間"]))+" 結束）";
-      renderAll();refreshMeta();persist();
+    const all=await meetIvods(id,meetCtx.date);
+    const clips=all.filter(v=>v["影片種類"]==="Clip"&&v["委員名稱"]&&v["委員名稱"]!=="完整會議").sort((a,b)=>Date.parse(a["開始時間"])-Date.parse(b["開始時間"]));
+    if(clips.length){
+      for(const v of clips){                         // 有委員發言片段：依發言順序一位一位匯入
+        const vid=String(v["IVOD_ID"]);if(done.indexOf(vid)>=0)continue;
+        if(!meetCtx||meetCtx.id!==id)break;
+        const who=cleanName(v["委員名稱"]),title=whoTitle(who),t0=Date.parse(v["開始時間"]);
+        ivtNote("匯入「"+title+"」的逐字稿…");
+        const lines=await ivtLines(vid,t0,title);
+        if(!lines){waiting=title;break}             // 這一位還沒好就先停，之後再檢查
+        if(running)break;
+        if(!lines.length){done.push(vid);continue}
+        doSplit(title);const sc=sections[sections.length-1];sc.t=t0;sc.fixed=true;sc.ivod=vid;ivtAppend(lines);
+        done.push(vid);added++;last=title+"（"+clock(Date.parse(v["結束時間"]||v["開始時間"]))+" 結束）";
+        renderAll();refreshMeta();persist();
+      }
+    }else{
+      full=true;                                     // 只有整場影片（黨團協商等）：整場結束後才有逐字稿
+      const fulls=all.filter(v=>v["影片種類"]==="Full").sort((a,b)=>Date.parse(a["開始時間"])-Date.parse(b["開始時間"]));
+      const label=String(meetCtx.name||meetCtx.title||"會議").replace(/（[\s\S]*$/,"");
+      for(const v of fulls){
+        const vid=String(v["IVOD_ID"]);if(done.indexOf(vid)>=0)continue;
+        if(!meetCtx||meetCtx.id!==id)break;
+        const t0=Date.parse(v["開始時間"]),lines=await ivtLines(vid,t0,label);
+        if(!lines){waiting=label+"（"+clock(t0)+" 開始的整場影片）";break}
+        if(running)break;
+        if(lines.length)ivtBySpeaker(lines,vid,label);
+        done.push(vid);added++;last=label+"（"+clock(t0)+"～"+clock(Date.parse(v["結束時間"]||v["開始時間"]))+"，"+lines.length+" 段）";
+        renderAll();refreshMeta();persist();
+      }
     }
     const total=done.length;
-    ivtNote((added?"已匯入 "+added+" 位委員，最新："+last+"。":total?"沒有新的委員逐字稿。":"這場會議還沒有可讀取的 IVOD 逐字稿。")+
-      (waiting?"「"+waiting+"委員」的逐字稿還在產生中。":"")+($("ivtAuto").checked?"每 3 分鐘自動再檢查。":""),added?"ok":"");
+    ivtNote((added?(full?"已匯入整場逐字稿："+last+"，已依發言的委員分段。":"已匯入 "+added+" 段，最新："+last+"。"):total?"沒有新的逐字稿。":
+        full?"這場會議還沒有可讀取的逐字稿。黨團協商這類只有整場影片的會議，要等整場結束、影片上架後才會產生。":"這場會議還沒有可讀取的 IVOD 逐字稿。")+
+      (waiting?"「"+waiting+"」的逐字稿還在產生中。":"")+($("ivtAuto").checked?"每 3 分鐘自動再檢查。":""),added?"ok":"");
     if(added&&MOBILE)setMTab("tx");
-  }catch(e){ivtNote((added?"已匯入 "+added+" 位委員。":"")+"這次讀取中斷（"+e.message+"）。"+($("ivtAuto").checked?"3 分鐘後會自動接著讀取，也可以再按一次「讀取逐字稿」。":"請再按一次「讀取逐字稿」接著讀取。"),"bad")}
+  }catch(e){ivtNote((added?"已匯入 "+added+" 段。":"")+"這次讀取中斷（"+e.message+"）。"+($("ivtAuto").checked?"3 分鐘後會自動接著讀取，也可以再按一次「讀取逐字稿」。":"請再按一次「讀取逐字稿」接著讀取。"),"bad")}
   finally{ivtBusy=false;$("ivtBtn").disabled=false;ivtSchedule()}
 }
 function ivtSchedule(){
